@@ -132,11 +132,126 @@ span + span {
   color: #282316;
   font-size: 19px;
   box-shadow: 0 4px 10px #593c030a;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.array button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  cursor: pointer;
+}
+.array button:hover {
+  background: transparent;
+}
+.array button:hover strong {
+  border-color: #b28b30;
+  transform: translateY(-2px);
+}
+.array button:focus-visible strong {
+  outline: 2px solid #282316;
+  outline-offset: 2px;
 }
 .array small {
-  display: block;
-  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
   min-height: 24px;
+  margin-bottom: 4px;
+}
+.array .idx {
+  display: block;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.array .tag {
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 99px;
+}
+.array .tag-low {
+  background: #e6f2ff;
+  color: #164e87;
+}
+.array .tag-mid {
+  background: #ffd445;
+  color: #282316;
+}
+.array .tag-high {
+  background: #fde8e1;
+  color: #8a2c17;
+}
+.predict {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  background: #fffdf7;
+  border: 1px solid #e5dcc6;
+  border-radius: 12px;
+}
+.predict p {
+  border-top: 0;
+  padding-top: 0;
+  margin: 0 0 6px;
+}
+.predict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.predict-actions button {
+  padding: 7px 12px;
+  font-size: 14px;
+}
+.predict-msg {
+  display: block;
+  margin-top: 6px;
+  color: #8a2c17;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.chips button {
+  padding: 6px 11px;
+  font-size: 13px;
+  border-radius: 99px;
+  background: #fff8e1;
+}
+.challenge {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #fffdf7;
+  border: 1px solid #e5dcc6;
+  border-radius: 12px;
+}
+.challenge p {
+  border-top: 0;
+  padding-top: 0;
+  margin: 6px 0 8px;
+}
+.challenge form {
+  display: flex;
+  gap: 6px;
+}
+.challenge input {
+  flex: 1;
+  padding: 8px 10px;
+}
+.challenge button {
+  padding: 8px 12px;
 }
 .mid strong {
   background: #ffd445;

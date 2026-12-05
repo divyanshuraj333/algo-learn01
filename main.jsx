@@ -9,6 +9,12 @@ const replay = [
   [5, 5, 5, "31 matches! Return index 5 after three checks."],
 ];
 const blank = { turn: 0, hints: 0, history: [] };
+const initialPred = { low: 0, high: 8, mid: null, phase: "mid", msg: "" };
+const quickPrompts = [
+  "Help me find mid",
+  "Why does the array need to be sorted?",
+  "Where do low and high start?",
+];
 function App() {
   const [s, set] = useState(blank),
     [tab, T] = useState("Problem"),
@@ -18,11 +24,14 @@ function App() {
     [text, X] = useState(""),
     [busy, B] = useState(false),
     [error, E] = useState(""),
-    [pending, P] = useState(null);
+    [pending, P] = useState(null),
+    [pred, setPred] = useState(initialPred),
+    [challengeAns, setChallengeAns] = useState(""),
+    [challengeFeedback, setChallengeFeedback] = useState("");
   const log = useRef();
   useEffect(() => {
     log.current.scrollTop = log.current.scrollHeight;
-  }, [s, busy, error]);
+  }, [s, busy, error, challengeFeedback]);
   const done = !!s.label,
     play = tab === "Replay",
     dry = tab === "Dry run";
@@ -32,10 +41,94 @@ function App() {
       )
     : dry
       ? rows[i] || {}
-      : {};
+      : {
+          low: String(pred.low),
+          high: String(pred.high),
+          mid: pred.mid !== null ? String(pred.mid) : "",
+        };
+  const traceText = rows
+    .filter((r) => Object.values(r).some((v) => v && v.trim()))
+    .map(
+      (r, idx) =>
+        `Step ${idx + 1}: ` +
+        Object.entries(r)
+          .filter(([, v]) => v && v.trim())
+          .map(([k, v]) => `${k}=${v}`)
+          .join(", "),
+    )
+    .join("\n");
   function select(t) {
     T(t);
     I(0);
+  }
+  function answerMid(j) {
+    if (pred.phase !== "mid") return;
+    if (j < pred.low || j > pred.high) {
+      setPred({
+        ...pred,
+        msg: `Index ${j} is outside the active range ${pred.low}–${pred.high}.`,
+      });
+      return;
+    }
+    const expected = Math.floor((pred.low + pred.high) / 2);
+    if (j !== expected) {
+      setPred({
+        ...pred,
+        msg: `Not quite — find the middle of ${pred.low} and ${pred.high} (round down).`,
+      });
+      return;
+    }
+    if (values[j] === 31) {
+      setPred({
+        ...pred,
+        mid: j,
+        phase: "done",
+        msg: `Index ${j} holds 31 — target found!`,
+      });
+      return;
+    }
+    setPred({ ...pred, mid: j, phase: "half", msg: "" });
+  }
+  function chooseHalf(side) {
+    if (pred.phase !== "half" || pred.mid === null) return;
+    const val = values[pred.mid];
+    const need = val < 31 ? "right" : "left";
+    if (side !== need) {
+      setPred({
+        ...pred,
+        msg:
+          val < 31
+            ? `${val} is smaller than 31, so 31 cannot be in the left half.`
+            : `${val} is larger than 31, so 31 cannot be in the right half.`,
+      });
+      return;
+    }
+    const nextLow = need === "right" ? pred.mid + 1 : pred.low;
+    const nextHigh = need === "left" ? pred.mid - 1 : pred.high;
+    setPred({
+      low: nextLow,
+      high: nextHigh,
+      mid: null,
+      phase: "mid",
+      msg: "",
+    });
+  }
+  function pickCell(j, v) {
+    if (play) {
+      const step = replay.findIndex((r) => r[2] === j);
+      if (step !== -1) I(step);
+      return;
+    }
+    if (dry) {
+      R((prev) => {
+        const next = prev.length ? prev : [{}];
+        return next.map((r, idx) =>
+          idx === i ? { ...r, mid: String(j), value: String(v) } : r,
+        );
+      });
+      return;
+    }
+    answerMid(j);
   }
   async function send(input, secret) {
     if (busy || done) return;
@@ -79,6 +172,9 @@ function App() {
             X("");
             P(null);
             E("");
+            setPred(initialPred);
+            setChallengeAns("");
+            setChallengeFeedback("");
           }}
         >
           ↻ Start New Run
@@ -105,8 +201,18 @@ function App() {
           array.
           <div className="array">
             {values.map((v, j) => (
-              <div
+              <button
+                type="button"
                 key={v}
+                aria-label={`Index ${j}, value ${v}`}
+                title={
+                  play
+                    ? "Jump to check for this index"
+                    : dry
+                      ? "Click to set mid and value"
+                      : "Click to pick midpoint"
+                }
+                onClick={() => pickCell(j, v)}
                 className={
                   +row.mid === j && row.mid !== ""
                     ? "mid"
@@ -115,16 +221,65 @@ function App() {
                       : ""
                 }
               >
-                <strong>{v}</strong>
-                {j}
-                <small>
+                <small className="markers">
                   {["low", "mid", "high"]
                     .filter((k) => row[k] === String(j))
-                    .join(" ")}
+                    .map((k) => (
+                      <span key={k} className={`tag tag-${k}`}>
+                        {k}
+                      </span>
+                    ))}
                 </small>
-              </div>
+                <strong>{v}</strong>
+                <span className="idx">{j}</span>
+              </button>
             ))}
           </div>
+          {!dry && !play && (
+            <div className="predict">
+              {pred.phase === "mid" && (
+                <>
+                  <p>
+                    <b>Predict the next step:</b>{" "}
+                    {pred.low === 0 && pred.high === 8
+                      ? "Which index would you check first?"
+                      : `Range is ${pred.low}–${pred.high}. Which index would you check next?`}
+                  </p>
+                  <small>Click a cell in the array above to pick mid.</small>
+                </>
+              )}
+              {pred.phase === "half" && (
+                <>
+                  <p>
+                    Index <b>{pred.mid}</b> holds <b>{values[pred.mid]}</b>.
+                    Keep the left half or the right half?
+                  </p>
+                  <div className="predict-actions">
+                    <button type="button" onClick={() => chooseHalf("left")}>
+                      Keep the left half
+                    </button>
+                    <button type="button" onClick={() => chooseHalf("right")}>
+                      Keep the right half
+                    </button>
+                  </div>
+                </>
+              )}
+              {pred.phase === "done" && (
+                <div className="predict-actions">
+                  <span>{pred.msg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPred(initialPred)}
+                  >
+                    Reset prediction
+                  </button>
+                </div>
+              )}
+              {pred.phase !== "done" && pred.msg && (
+                <small className="predict-msg">{pred.msg}</small>
+              )}
+            </div>
+          )}
           {tab === "Problem" && (
             <>
               <h2>Explain your search</h2>
@@ -180,18 +335,14 @@ function App() {
                 Clear trace
               </button>{" "}
               <button
-                disabled={done}
-                onClick={() =>
-                  X(
-                    rows
-                      .map((r) =>
-                        Object.entries(r)
-                          .map(([k, v]) => k + "=" + v)
-                          .join(", "),
-                      )
-                      .join("\n"),
-                  )
-                }
+                disabled={busy || done || !traceText}
+                onClick={() => send(traceText)}
+              >
+                Send my dry run to the tutor
+              </button>{" "}
+              <button
+                disabled={done || !traceText}
+                onClick={() => X(traceText)}
               >
                 Copy to reply
               </button>
@@ -245,6 +396,20 @@ function App() {
               Let’s find 31 together. Explain your search in your own words.
               It’s okay to share an unfinished attempt.
             </div>
+            {s.history.length === 0 && !done && (
+              <div className="chips">
+                {quickPrompts.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => send(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
             {s.history.map((h, j) => (
               <React.Fragment key={j}>
                 <div className="mine">{h.input || "(Empty reply)"}</div>
@@ -263,6 +428,39 @@ function App() {
                 <button onClick={() => select("Replay")}>
                   Replay search ▷
                 </button>
+                <div className="challenge">
+                  <small>NEXT CHALLENGE · TARGET 20 (NOT IN ARRAY)</small>
+                  <p>
+                    Suppose we search this same array for <b>20</b>, which is
+                    missing. What does <code>low &gt; high</code> tell you?
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const ans = challengeAns.trim();
+                      if (!ans) return;
+                      const ok =
+                        /not (in|found|present)|missing|absent|doesn.?t exist|does not exist|isn.?t (in|there)|empty|no more|exhausted|stop/i.test(
+                          ans,
+                        );
+                      setChallengeFeedback(
+                        ok
+                          ? "Exactly right! When low > high, the remaining range is empty — 20 is not in the array, so binary search stops."
+                          : "Think about the range [low, high]: if low passes high, how many elements are left to check, and what does that mean for 20?",
+                      );
+                    }}
+                  >
+                    <input
+                      type="text"
+                      aria-label="Explain what low > high tells you"
+                      placeholder="Explain what low > high means…"
+                      value={challengeAns}
+                      onChange={(e) => setChallengeAns(e.target.value)}
+                    />{" "}
+                    <button type="submit">Check</button>
+                  </form>
+                  {challengeFeedback && <p>{challengeFeedback}</p>}
+                </div>
               </>
             )}
           </div>
