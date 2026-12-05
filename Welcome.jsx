@@ -19,9 +19,9 @@ const questions = [
     "Once low passes high, the remaining range is empty.",
   ],
 ];
-function Panda() {
+function Panda({ mini = false }) {
   return (
-    <div className="bear" aria-hidden="true">
+    <div className={mini ? "bear mini" : "bear"} aria-hidden="true">
       <svg viewBox="0 0 120 120" fill="#26241f">
         <ellipse cx="60" cy="111" rx="38" ry="5" opacity=".12" />
         <ellipse cx="60" cy="85" rx="29" ry="26" />
@@ -72,9 +72,11 @@ function Panda() {
 }
 export default function Welcome({ locked }) {
   const ref = useRef(),
+    drag = useRef(null),
     [page, F] = useState("hello"),
     [answer, A] = useState(null),
-    [motion, M] = useState(true);
+    [motion, M] = useState(true),
+    [pos, setPos] = useState(null);
   useEffect(() => {
     if (!sessionStorage.seen) ref.current.showModal();
   }, []);
@@ -86,18 +88,64 @@ export default function Welcome({ locked }) {
     sessionStorage.seen = "yes";
     ref.current.close();
   }
+  function onPointerDown(e) {
+    if (e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    drag.current = {
+      id: e.pointerId,
+      sx: e.clientX,
+      sy: e.clientY,
+      ox: e.clientX - rect.left,
+      oy: e.clientY - rect.top,
+      w: rect.width,
+      h: rect.height,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4) {
+      d.moved = true;
+    }
+    if (!d.moved) return;
+    const x = Math.max(0, Math.min(window.innerWidth - d.w, e.clientX - d.ox));
+    const y = Math.max(0, Math.min(window.innerHeight - d.h, e.clientY - d.oy));
+    setPos({ x, y });
+  }
+  function onPointerUp(e) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.moved) {
+      go("faq");
+      ref.current.showModal();
+    }
+  }
   const q = questions[page];
   return (
     <div className={motion ? "" : "still"}>
       <button
-        className="buddy"
+        className={pos ? "buddy floating" : "buddy"}
         aria-label="Ask Pip · help and FAQs"
-        onClick={() => {
-          go("faq");
-          ref.current.showModal();
+        title="Click for help · drag to move"
+        style={pos ? { transform: `translate(${pos.x}px, ${pos.y}px)` } : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            go("faq");
+            ref.current.showModal();
+          }
         }}
       >
-        🐼 Help
+        <Panda mini />
       </button>
       <dialog ref={ref} aria-label="Pip, your practice guide" onCancel={close}>
         <button className="close" aria-label="Close" onClick={close}>
